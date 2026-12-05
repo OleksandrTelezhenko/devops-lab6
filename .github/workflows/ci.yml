@@ -1,11 +1,30 @@
-name: CI
+name: CI/CD
 
 on:
   push:
     branches: [ main ]
 
+env:
+  IMAGE: ghcr.io/oleksandrtelezhenko/devops-lab6
+
 jobs:
-  build-and-test:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm install
+      - run: npm run build
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-files
+          path: dist/
+
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,9 +34,24 @@ jobs:
           cache: 'npm'
       - run: npm install
       - run: npm test
-      - run: npm run build
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: dist-files
-          path: dist/
+
+  deploy:
+    runs-on: self-hosted
+    needs: [build, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push image
+        run: |
+          docker build -t $IMAGE:${{ github.sha }} .
+          docker push $IMAGE:${{ github.sha }}
+      - name: Deploy to test environment
+        run: |
+          docker pull $IMAGE:${{ github.sha }}
+          docker stop myapp || true
+          docker run -d --rm --name myapp -p 8081:8080 $IMAGE:${{ github.sha }}
