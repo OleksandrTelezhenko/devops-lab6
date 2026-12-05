@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.js",
-    "build": "mkdir -p dist && echo 'Build successful' > dist/result.txt"
+    "test": "node test.js && node smoke.test.js",
+    "build": "mkdir -p dist && echo 'Build successful' > dist/result.txt",
+    "start": "node server.js"
   },
   "keywords": [],
   "author": "",
